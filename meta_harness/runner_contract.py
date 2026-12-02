@@ -7,6 +7,7 @@ import json
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -336,24 +337,25 @@ def _first_answer_segment(text: str) -> str:
     return text[:cut]
 
 
-def _numeric(value: Any) -> float | None:
+def _numeric(value: Any) -> Decimal | None:
     import re
 
     text = str(value or "").replace(",", "")
+    decimal_pattern = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
     # GSM8K-style answers state themselves: the first #### is this question's
     # answer, and anything after it belongs to a continuation.
-    marked = re.search(r"####\s*([-+]?\d+(?:\.\d+)?)", text)
+    marked = re.search(r"####\s*(" + decimal_pattern + r")", text)
     if marked:
         try:
-            return float(marked.group(1))
-        except ValueError:
+            return Decimal(marked.group(1))
+        except InvalidOperation:
             return None
-    matches = re.findall(r"[-+]?\d+(?:\.\d+)?", _first_answer_segment(text))
+    matches = re.findall(decimal_pattern, _first_answer_segment(text))
     if not matches:
         return None
     try:
-        return float(matches[-1])
-    except ValueError:
+        return Decimal(matches[-1])
+    except InvalidOperation:
         return None
 
 
