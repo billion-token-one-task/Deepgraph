@@ -581,12 +581,13 @@ def refine_recipe_with_hf_metadata(recipe: dict[str, Any], *, client: httpx.Clie
     if not DATASET_RESOLVER_METADATA_PROBE_ENABLED:
         out.setdefault("metadata_probe", {"status": "skipped", "reason": "metadata_probe_disabled"})
         return out
+    out["metadata_verified"] = False
     os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", str(DATASET_RESOLVER_TIMEOUT_SECONDS))
     os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", str(max(DATASET_RESOLVER_TIMEOUT_SECONDS, 30)))
     try:
         from datasets import get_dataset_config_names, get_dataset_split_names, load_dataset_builder
     except Exception as exc:
-        out.setdefault("metadata_probe", {"status": "skipped", "reason": f"datasets_unavailable:{exc}"})
+        out["metadata_probe"] = {"status": "skipped", "reason": f"datasets_unavailable:{exc}"}
         return out
 
     requested_configs = [_text(value) for value in _as_list(out.get("config_candidates"))]
@@ -633,6 +634,12 @@ def refine_recipe_with_hf_metadata(recipe: dict[str, Any], *, client: httpx.Clie
     selected_split = next((value for value in requested_splits if value in split_names), "")
     if not selected_split and split_names:
         selected_split = split_names[0]
+    if not selected_split:
+        out["metadata_probe"] = {
+            "status": "failed", "stage": "splits", "config": selected_config,
+            "error": "no available dataset splits",
+        }
+        return out
 
     features = None
     try:
@@ -642,7 +649,11 @@ def refine_recipe_with_hf_metadata(recipe: dict[str, Any], *, client: httpx.Clie
             builder = load_dataset_builder(dataset_id)
         features = getattr(getattr(builder, "info", None), "features", None)
     except Exception as exc:
-        out.setdefault("metadata_probe", {})["feature_error"] = str(exc)[:500]
+        out["metadata_probe"] = {
+            "status": "failed", "stage": "features", "config": selected_config,
+            "error": str(exc)[:500],
+        }
+        return out
 
     question_candidates = [
         *_as_list(out.get("question_field_candidates")),
@@ -669,6 +680,14 @@ def refine_recipe_with_hf_metadata(recipe: dict[str, Any], *, client: httpx.Clie
         out["question_field"] = question_field
     if answer_field:
         out["answer_field"] = answer_field
+    if not question_field or not answer_field:
+        out["metadata_probe"] = {
+            "status": "failed", "stage": "features", "config": selected_config,
+            "missing_fields": [name for name, value in (
+                ("question_field", question_field), ("answer_field", answer_field),
+            ) if not value],
+        }
+        return out
 
     out["config"] = selected_config
     out["config_candidates"] = valid_configs
