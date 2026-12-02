@@ -177,16 +177,17 @@ class _RateLimiter:
         self.rpm = rpm
         self.interval = 60.0 / rpm  # min seconds between calls
         self._lock = threading.Lock()
-        self._last_call = 0.0
+        self._last_call = None
 
     def wait(self):
         """Block until a call is allowed."""
         with self._lock:
-            now = time.time()
-            earliest = self._last_call + self.interval
-            if now < earliest:
-                time.sleep(earliest - now)
-            self._last_call = time.time()
+            now = time.monotonic()
+            if self._last_call is not None:
+                earliest = self._last_call + self.interval
+                if now < earliest:
+                    time.sleep(earliest - now)
+            self._last_call = time.monotonic()
 
 
 def _http_timeout() -> httpx.Timeout:
