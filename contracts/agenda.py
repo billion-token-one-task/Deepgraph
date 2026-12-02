@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -92,6 +93,9 @@ class ResearchAgenda(ContractRecord):
         self.gpu_hours_reserved = _snap_float_dust(
             coerce_optional_float(self.gpu_hours_reserved) or 0.0
         )
+        for name in ("gpu_hours_budget", "gpu_hours_spent", "gpu_hours_reserved"):
+            if not math.isfinite(getattr(self, name)):
+                raise ContractValidationError(f"{name} must be finite")
         if not self.focus and not self.prefer:
             raise ContractValidationError(
                 "ResearchAgenda needs at least one focus keyword or prefer rule"
@@ -165,6 +169,8 @@ class BudgetReservation(ContractRecord):
             raise ContractValidationError("BudgetReservation requires agenda_id")
         require_non_empty("operation", self.operation)
         require_non_empty("idempotency_key", self.idempotency_key)
+        if not math.isfinite(self.gpu_hours_cap):
+            raise ContractValidationError("reservation GPU cap must be finite")
         if self.token_cap < 0 or self.gpu_hours_cap < 0:
             raise ContractValidationError("reservation caps cannot be negative")
         if self.token_cap == 0 and self.gpu_hours_cap == 0:
