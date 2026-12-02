@@ -317,11 +317,11 @@ def split_main_and_appendix_text(text: str) -> tuple[str, str]:
     if not clean:
         return "", ""
 
-    lines = clean.splitlines()
+    lines = clean.splitlines(keepends=True)
     offset = 0
     appendix_start = None
     for line in lines:
-        next_offset = offset + len(line) + 1
+        next_offset = offset + len(line)
         stripped = line.strip()
         if stripped and len(stripped) <= 120 and APPENDIX_HEADING_RE.match(stripped):
             appendix_start = offset
