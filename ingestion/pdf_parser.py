@@ -268,10 +268,12 @@ def extract_text_pymupdf(pdf_path: Path) -> str:
         import fitz  # pymupdf
 
         doc = fitz.open(str(pdf_path))
-        text_parts = []
-        for page in doc:
-            text_parts.append(page.get_text())
-        doc.close()
+        try:
+            text_parts = []
+            for page in doc:
+                text_parts.append(page.get_text())
+        finally:
+            doc.close()
         return "\n".join(text_parts)
     except ImportError:
         return ""
