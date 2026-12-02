@@ -200,7 +200,11 @@ class ApiInferenceRunner(GenericTransformersRunner):
         served = str((provider or {}).get("model") or "")
         if served:
             self._served_models.add(served)
-        self._response_digest.update(answer.encode("utf-8"))
+        # Frame each response so ["ab", "c"] and ["a", "bc"] cannot share
+        # a provenance digest. Count UTF-8 bytes, not Unicode code points.
+        encoded_answer = answer.encode("utf-8")
+        self._response_digest.update(len(encoded_answer).to_bytes(8, "big"))
+        self._response_digest.update(encoded_answer)
         # A hosted model stops when it decides to, so "ran out of budget" is
         # not observable the way it is locally. Reporting it as never truncated
         # would be a claim we cannot support; reporting the length check we CAN
@@ -274,6 +278,7 @@ class ApiInferenceRunner(GenericTransformersRunner):
                 "calls": self._call_count,
                 "decoding": "greedy",
                 "response_digest_sha256": self._response_digest.hexdigest(),
+                "response_digest_format": "utf8_length_prefixed_v1",
                 "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "reproducibility": (
                     "endpoint-level: provider, model id, decoding and date are "
