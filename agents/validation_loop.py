@@ -51,6 +51,7 @@ from config import (
 from db import database as db
 from meta_harness.runner_contract import (
     RunnerContractError,
+    sha256_file,
     validate_final_results,
     verify_metric_from_artifacts,
 )
@@ -2184,7 +2185,8 @@ def _record_contract_artifacts(
                 "artifact_contract_violation", str(artifact_type)
             )
         expected = str(hashes.get(artifact_type) or "")
-        if expected and hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        actual_hash = sha256_file(path)
+        if expected and actual_hash != expected:
             raise RunnerContractError("artifact_hash_mismatch", str(artifact_type))
         _record_artifact(
             int(run_id),
@@ -2198,7 +2200,7 @@ def _record_contract_artifacts(
             ),
             metadata={
                 "contract_type": "RunnerArtifact",
-                "sha256": expected or hashlib.sha256(path.read_bytes()).hexdigest(),
+                "sha256": actual_hash,
             },
         )
     db.commit()
