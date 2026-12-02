@@ -35,42 +35,47 @@ def search_papers(query: str = "", start: int = 0, max_results: int = None,
         try:
             with urllib.request.urlopen(url, timeout=30) as resp:
                 xml_data = resp.read()
+            root = ET.fromstring(xml_data)
             break
         except Exception:
             time.sleep(3 * (attempt + 1))
     else:
         return []
 
-    root = ET.fromstring(xml_data)
     papers = []
 
     for entry in root.findall("atom:entry", NS):
-        arxiv_id = entry.find("atom:id", NS).text.split("/abs/")[-1]
+        identifier = entry.findtext("atom:id", default="", namespaces=NS).strip()
+        title = entry.findtext("atom:title", default="", namespaces=NS).strip().replace("\n", " ")
+        published = entry.findtext("atom:published", default="", namespaces=NS).strip()[:10]
+        if "/abs/" not in identifier or not title or not published:
+            continue
+        arxiv_id = identifier.split("/abs/")[-1]
         arxiv_id = re.sub(r"v\d+$", "", arxiv_id)
+        if not arxiv_id:
+            continue
 
-        title = entry.find("atom:title", NS).text.strip().replace("\n", " ")
-        abstract = entry.find("atom:summary", NS).text.strip().replace("\n", " ")
+        abstract = entry.findtext("atom:summary", default="", namespaces=NS).strip().replace("\n", " ")
 
         authors = []
         for author in entry.findall("atom:author", NS):
             name = author.find("atom:name", NS)
-            if name is not None:
-                authors.append(name.text)
+            if name is not None and name.text and name.text.strip():
+                authors.append(name.text.strip())
 
         cats = []
         for cat in entry.findall("arxiv:primary_category", NS):
-            cats.append(cat.get("term"))
+            if cat.get("term"):
+                cats.append(cat.get("term"))
         for cat in entry.findall("atom:category", NS):
             t = cat.get("term")
             if t and t not in cats:
                 cats.append(t)
 
-        published = entry.find("atom:published", NS).text[:10]
-
         pdf_url = ""
         for link in entry.findall("atom:link", NS):
             if link.get("title") == "pdf":
-                pdf_url = link.get("href")
+                pdf_url = link.get("href") or ""
 
         papers.append({
             "id": arxiv_id,
