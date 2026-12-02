@@ -276,7 +276,14 @@ class GenericTransformersRunner(ResearchRunner):
             if self.tokenizer.pad_token_id is not None
             else self.tokenizer.eos_token_id
         )
-        eos_id = self.tokenizer.eos_token_id
+        # generate() uses the model's GenerationConfig, whose stop tokens can
+        # differ from the tokenizer's single EOS token (or contain several).
+        eos_id = getattr(
+            getattr(self.model, "generation_config", None), "eos_token_id", None
+        )
+        if eos_id is None:
+            eos_id = self.tokenizer.eos_token_id
+        eos_ids = set(eos_id) if isinstance(eos_id, (list, tuple)) else {eos_id}
         # Decoder-only batch generation must left-pad or continuations start
         # from pad positions.
         previous_side = getattr(self.tokenizer, "padding_side", "right")
@@ -305,8 +312,7 @@ class GenericTransformersRunner(ResearchRunner):
                         continuation.pop()
                     stopped_on_eos = bool(
                         continuation
-                        and eos_id is not None
-                        and int(continuation[-1]) == int(eos_id)
+                        and int(continuation[-1]) in eos_ids
                     )
                     # pad == eos on many chat models: the terminating eos is
                     # stripped with the padding, so any sequence shorter than
