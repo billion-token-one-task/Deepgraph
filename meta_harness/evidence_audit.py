@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from contracts.scientific_evidence import EvidenceDecisionInput, decide_evidence
 from db import database as db
@@ -75,13 +75,18 @@ def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _prediction_rows(path: Path) -> Iterator[dict[str, Any]]:
+    # JSONL uses physical newline records. str.splitlines() also splits
+    # U+0085/U+2028/U+2029, which are legal characters inside JSON strings.
+    with path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                yield json.loads(line)
+
+
 def _load_results(results_dir: Path) -> dict[str, Any]:
-    final = json.loads((results_dir / "final_results.json").read_text())
-    rows = [
-        json.loads(line)
-        for line in (results_dir / "raw_predictions.jsonl").read_text().splitlines()
-        if line.strip()
-    ]
+    final = json.loads((results_dir / "final_results.json").read_text(encoding="utf-8"))
+    rows = list(_prediction_rows(results_dir / "raw_predictions.jsonl"))
     return {"final": final, "rows": rows}
 
 
@@ -365,9 +370,8 @@ _transport_class_failure = measured_nothing
 
 def _raw_input_hashes(path: Path) -> set[str]:
     return {
-        str(json.loads(line).get("input_sha256") or "")
-        for line in path.read_text().splitlines()
-        if line.strip()
+        str(row.get("input_sha256") or "")
+        for row in _prediction_rows(path)
     }
 
 
