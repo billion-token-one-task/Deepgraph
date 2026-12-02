@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -322,6 +323,8 @@ class ResourceGrant(ContractRecord):
         require_non_empty("stage", self.stage)
         self.token_cap = int(self.token_cap)
         self.max_gpu_hours = float(self.max_gpu_hours)
+        if not math.isfinite(self.max_gpu_hours):
+            raise ContractValidationError("max_gpu_hours must be finite")
         if self.token_cap < 0 or self.max_gpu_hours < 0:
             raise ContractValidationError("grant caps cannot be negative")
         if self.token_cap == 0 and self.max_gpu_hours == 0:
@@ -376,6 +379,9 @@ class OutcomeRecord(ContractRecord):
         self.actual_tokens = int(self.actual_tokens)
         self.actual_gpu_hours = float(self.actual_gpu_hours)
         self.wall_seconds = float(self.wall_seconds)
+        for name in ("actual_gpu_hours", "wall_seconds"):
+            if not math.isfinite(getattr(self, name)):
+                raise ContractValidationError(f"{name} must be finite")
         if min(self.actual_tokens, self.actual_gpu_hours, self.wall_seconds) < 0:
             raise ContractValidationError("OutcomeRecord usage cannot be negative")
         require_non_empty("execution_result", self.execution_result)
