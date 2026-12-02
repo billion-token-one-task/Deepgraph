@@ -164,12 +164,20 @@ def paired_permutation_test(
         raise RunnerContractError("permutation_contract_violation", "permutations")
     baseline_by_key = {_pair_key(row): row for row in baseline_rows}
     candidate_by_key = {_pair_key(row): row for row in candidate_rows}
+    if len(baseline_by_key) != len(baseline_rows) or len(candidate_by_key) != len(candidate_rows):
+        raise RunnerContractError("permutation_contract_violation", "duplicate_pair_keys")
     keys = sorted(
         baseline_by_key.keys() & candidate_by_key.keys(),
         key=lambda item: tuple("" if part is None else str(part) for part in item),
     )
     if not keys:
         raise RunnerContractError("permutation_contract_violation", "no_paired_examples")
+    if any(
+        _normalize_text(baseline_by_key[key].get("target"))
+        != _normalize_text(candidate_by_key[key].get("target"))
+        for key in keys
+    ):
+        raise RunnerContractError("permutation_contract_violation", "paired_target_mismatch")
 
     paired_baseline = [baseline_by_key[key] for key in keys]
     paired_candidate = [candidate_by_key[key] for key in keys]
