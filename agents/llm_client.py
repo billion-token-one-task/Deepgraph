@@ -995,7 +995,26 @@ def _call_responses_api(
                         continue
 
                     event_type = event.get("type", "")
-                    if event_type == "response.output_text.delta":
+                    if event_type in {"error", "response.failed", "response.incomplete"}:
+                        response_obj = event.get("response") or {}
+                        detail = (
+                            event.get("error") or event
+                            if event_type == "error"
+                            else response_obj.get("error")
+                            or response_obj.get("incomplete_details")
+                            or {}
+                        )
+                        code = str(detail.get("code") or detail.get("type") or detail.get("reason") or event_type)
+                        message = str(detail.get("message") or code)
+                        error = f"{provider['name']} {event_type}: {code}: {message}"
+                        if "rate_limit" in code:
+                            request = httpx.Request("POST", f"{provider['base_url']}/responses")
+                            raise httpx.HTTPStatusError(
+                                error, request=request,
+                                response=httpx.Response(429, request=request),
+                            )
+                        raise RuntimeError(error)
+                    elif event_type == "response.output_text.delta":
                         response_text += event.get("delta", "")
                     elif event_type == "response.completed":
                         response_obj = event.get("response", {})
