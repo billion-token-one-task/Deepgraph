@@ -58,6 +58,18 @@ def _clamped_seeds(seeds: Sequence[int]) -> list[int]:
     return declared
 
 
+def _example_offset(config: Mapping[str, Any]) -> int:
+    """Resolve the sample window without treating an explicit zero as absent."""
+    for value in (
+        dict(config.get("runtime_adjustments") or {}).get("example_offset"),
+        config.get("example_offset"),
+        os.environ.get("DEEPGRAPH_RUNNER_EXAMPLE_OFFSET"),
+    ):
+        if value is not None and value != "":
+            return max(0, int(value))
+    return 0
+
+
 def _load_candidate(path: Path, protocol: str):
     if not path.is_file():
         raise RunnerContractError("runner_contract_violation", "candidate_adapter_missing")
@@ -158,12 +170,7 @@ class GenericTransformersRunner(ResearchRunner):
         # sample window is recorded per-row via sample_index and in the
         # dataset manifest, so the evidence trail states exactly which
         # examples were measured.
-        offset = int(
-            dict(self.config.get("runtime_adjustments") or {}).get("example_offset")
-            or self.config.get("example_offset")
-            or os.environ.get("DEEPGRAPH_RUNNER_EXAMPLE_OFFSET")
-            or 0
-        )
+        offset = _example_offset(self.config)
         start = max(0, min(offset, len(dataset)))
         end = min(len(dataset), start + cap)
         self.dataset_rows = [dict(dataset[index]) for index in range(start, end)]
