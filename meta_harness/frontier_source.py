@@ -130,17 +130,15 @@ class EvidenceGraphFrontierSource:
         rows = db.fetchall(
             f"""
             SELECT p.id, p.title, p.published_date, p.status,
-                   COUNT(DISTINCT r.id) AS result_count,
-                   COUNT(DISTINCT CASE WHEN r.is_sota=1 THEN r.id END)
-                       AS sota_result_count,
-                   COUNT(DISTINCT CASE
-                       WHEN c.grounding_status='verified' THEN c.id END)
+                   (SELECT COUNT(*) FROM results r WHERE r.paper_id=p.id)
+                       AS result_count,
+                   (SELECT COUNT(*) FROM results r
+                    WHERE r.paper_id=p.id AND r.is_sota=1) AS sota_result_count,
+                   (SELECT COUNT(*) FROM claims c
+                    WHERE c.paper_id=p.id AND c.grounding_status='verified')
                        AS grounded_claim_count
             FROM papers AS p
-            LEFT JOIN results AS r ON r.paper_id=p.id
-            LEFT JOIN claims AS c ON c.paper_id=p.id
             WHERE p.id IN ({placeholders})
-            GROUP BY p.id, p.title, p.published_date, p.status
             ORDER BY p.published_date DESC, p.id
             """,
             tuple(paper_ids),
