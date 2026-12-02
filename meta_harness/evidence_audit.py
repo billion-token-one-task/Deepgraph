@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -113,7 +114,12 @@ def _verify_arms(final: Mapping[str, Any], rows: list[dict]) -> dict[str, float]
                 "this arm measured nothing and cannot carry a verdict"
             )
         value = recompute_metric(method_rows, metric)
-        reported = float(final.get(reported_key))
+        try:
+            reported = float(final.get(reported_key))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise EvidenceAuditError(f"invalid reported metric for {method}") from exc
+        if not math.isfinite(reported):
+            raise EvidenceAuditError(f"non-finite reported metric for {method}")
         if abs(value - reported) > _VERIFY_TOLERANCE:
             raise EvidenceAuditError(
                 f"recomputed {method} {metric}={value} != reported {reported}"
@@ -122,6 +128,8 @@ def _verify_arms(final: Mapping[str, Any], rows: list[dict]) -> dict[str, float]
     reported_p = extract_p_value(dict(final))
     if reported_p is None:
         raise EvidenceAuditError("final_results carries no p-value")
+    if not 0.0 <= reported_p <= 1.0:
+        raise EvidenceAuditError("final_results carries an invalid p-value")
     return {
         "metric": metric,
         "baseline": recomputed[baseline_method],
