@@ -9,7 +9,9 @@ import gzip
 import io
 import logging
 import re
+import shutil
 import tarfile
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -210,14 +212,21 @@ def download_pdf(arxiv_id: str, pdf_url: str) -> Path:
     safe_id = arxiv_id.replace("/", "_")
     pdf_path = PDF_CACHE_DIR / f"{safe_id}.pdf"
 
-    if pdf_path.exists():
+    if pdf_path.exists() and pdf_path.stat().st_size > 0:
         return pdf_path
 
     url = pdf_url or f"https://arxiv.org/pdf/{arxiv_id}.pdf"
     req = urllib.request.Request(url, headers={"User-Agent": "DeepGraph/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        with open(pdf_path, "wb") as f:
-            f.write(resp.read())
+    temporary_path = None
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            with tempfile.NamedTemporaryFile(dir=PDF_CACHE_DIR, suffix=".pdf.tmp", delete=False) as handle:
+                temporary_path = Path(handle.name)
+                shutil.copyfileobj(resp, handle)
+        temporary_path.replace(pdf_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     return pdf_path
 
 
