@@ -145,12 +145,12 @@ def main():
             print("DeepGraph main already running; refusing duplicate startup.", flush=True)
         return
 
-    # Ensure directories exist
-    WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-    PDF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    IDEA_WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-
     try:
+        # Directory setup owns the process lock too and must release it on failure.
+        WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+        PDF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        IDEA_WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+
         # Initialize database
         print("Initializing database...", flush=True)
         init_db()
