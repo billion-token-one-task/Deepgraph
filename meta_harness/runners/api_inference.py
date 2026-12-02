@@ -40,7 +40,7 @@ from typing import Any, Mapping, Sequence
 
 from meta_harness.failure_policy import classify_failure
 from meta_harness.runner_contract import RunnerContractError
-from meta_harness.runners.generic_transformers import GenericTransformersRunner
+from meta_harness.runners.generic_transformers import GenericTransformersRunner, _example_offset
 
 # Where a bundle running off-host reads its rows from when the `datasets`
 # package is absent. The controller has no reason to carry a heavy data
@@ -83,12 +83,7 @@ class ApiInferenceRunner(GenericTransformersRunner):
         # Kept identical on purpose: the holdout's whole validity rests on the
         # offset meaning the same thing on both paths.
         cap = self.requirements.sample_cap or MAX_ROWS_PER_REQUEST
-        offset = int(
-            dict(self.config.get("runtime_adjustments") or {}).get("example_offset")
-            or self.config.get("example_offset")
-            or os.environ.get("DEEPGRAPH_RUNNER_EXAMPLE_OFFSET")
-            or 0
-        )
+        offset = _example_offset(self.config)
         rows, total = self._fetch_rows(offset, cap)
         self.dataset_rows = rows
         self.example_offset = offset
