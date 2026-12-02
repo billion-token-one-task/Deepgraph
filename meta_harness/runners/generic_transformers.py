@@ -61,11 +61,25 @@ def _clamped_seeds(seeds: Sequence[int]) -> list[int]:
 def _load_candidate(path: Path, protocol: str):
     if not path.is_file():
         raise RunnerContractError("runner_contract_violation", "candidate_adapter_missing")
-    spec = importlib.util.spec_from_file_location("deepgraph_candidate_adapter", path)
+    module_name = "deepgraph_candidate_adapter_" + hashlib.sha256(
+        str(path.resolve()).encode("utf-8")
+    ).hexdigest()
+    spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
         raise RunnerContractError("runner_contract_violation", "candidate_adapter_unloadable")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Dataclasses and deferred annotations resolve through sys.modules during
+    # execution. Keep each candidate path in its own module namespace.
+    previous = sys.modules.get(module_name)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        if previous is None:
+            sys.modules.pop(module_name, None)
+        else:
+            sys.modules[module_name] = previous
+        raise
     method_name = str(getattr(module, "CANDIDATE_METHOD", "")).strip()
     if not method_name:
         raise RunnerContractError("runner_contract_violation", "candidate_method_missing")
