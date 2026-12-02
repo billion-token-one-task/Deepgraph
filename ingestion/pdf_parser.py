@@ -295,7 +295,7 @@ def extract_text(pdf_path: Path) -> str:
         return clean_extracted_text(extract_text_pymupdf(pdf_path))
 
     text = ""
-    if backend in ("auto", "grobid"):
+    if backend in ("auto", "source_auto", "grobid"):
         text = extract_text_grobid(pdf_path)
         if backend == "grobid":
             return clean_extracted_text(text)
