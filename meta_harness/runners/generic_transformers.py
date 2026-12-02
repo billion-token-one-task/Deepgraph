@@ -175,15 +175,24 @@ class GenericTransformersRunner(ResearchRunner):
         # back empty and the audit could never complete for a reason fixed at
         # design time.
         self.split_total = len(dataset)
+        self._validate_dataset_rows()
+        return self.dataset_rows
+
+    def _validate_dataset_rows(self) -> None:
+        """Refuse missing observations before loading a model or making calls."""
         if not self.dataset_rows:
             raise RunnerContractError("dataset_unavailable", "empty_split")
-        missing = sorted(
-            set(self.requirements.dataset.field_mapping.values())
-            - set(self.dataset_rows[0])
-        )
-        if missing:
-            raise RunnerContractError("dataset_schema_mismatch", ",".join(missing))
-        return self.dataset_rows
+        fields = sorted(set(self.requirements.dataset.field_mapping.values()))
+        for index, row in enumerate(self.dataset_rows):
+            missing = [field for field in fields if field not in row]
+            nulls = [field for field in fields if field in row and row[field] is None]
+            if missing or nulls:
+                detail = f"row {self.example_offset + index}"
+                if missing:
+                    detail += ": missing fields " + ",".join(missing)
+                if nulls:
+                    detail += ": null fields " + ",".join(nulls)
+                raise RunnerContractError("dataset_schema_mismatch", detail)
 
     def load_model(self) -> Any:
         try:

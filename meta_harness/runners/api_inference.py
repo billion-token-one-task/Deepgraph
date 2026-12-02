@@ -93,14 +93,7 @@ class ApiInferenceRunner(GenericTransformersRunner):
         self.dataset_rows = rows
         self.example_offset = offset
         self.split_total = total
-        if not self.dataset_rows:
-            raise RunnerContractError("dataset_unavailable", "empty_split")
-        missing = sorted(
-            set(self.requirements.dataset.field_mapping.values())
-            - set(self.dataset_rows[0])
-        )
-        if missing:
-            raise RunnerContractError("dataset_schema_mismatch", ",".join(missing))
+        self._validate_dataset_rows()
         return self.dataset_rows
 
     def _fetch_rows(self, offset: int, cap: int) -> tuple[list[dict], int]:
