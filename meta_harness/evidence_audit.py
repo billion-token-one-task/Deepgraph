@@ -390,10 +390,14 @@ def holdout_provenance_problem(results_dir: Path, holdout_dir: Path) -> str:
     raw_path = holdout_dir / "raw_predictions.jsonl"
     if not raw_path.exists():
         return "holdout_raw_predictions_missing"
-    overlap = _raw_input_hashes(results_dir / "raw_predictions.jsonl") & _raw_input_hashes(
-        raw_path
-    )
-    overlap.discard("")
+    audited_hashes = _raw_input_hashes(results_dir / "raw_predictions.jsonl")
+    holdout_hashes = _raw_input_hashes(raw_path)
+    # Absence of a hash cannot establish absence of overlap. Every prediction
+    # must identify its input, on both sides, before comparing the sets.
+    for arm, hashes in (("audited", audited_hashes), ("holdout", holdout_hashes)):
+        if not hashes or any(not value.strip() for value in hashes):
+            return f"{arm}_input_hashes_missing"
+    overlap = audited_hashes & holdout_hashes
     if overlap:
         return f"holdout_examples_overlap_audited_run:{len(overlap)}"
     return ""
