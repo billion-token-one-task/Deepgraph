@@ -52,6 +52,12 @@ def _plain_text(tex: str) -> str:
     text = re.sub(r"\\bibliographystyle\{[^}]*\}.*", " ", text, flags=re.DOTALL)
     text = re.sub(r"\\bibliography\{[^}]*\}.*", " ", text, flags=re.DOTALL)
     text = re.sub(r"\\begin\{(table|figure|algorithm|equation|align|gather)\*?\}.*?\\end\{\1\*?\}", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    # Formatting commands display their argument as prose. Remove only the
+    # wrapper so nested emphasis cannot erase words from section budgets.
+    text = re.sub(
+        r"\\(?:emph|textbf|textit|texttt|textrm|textsf|textsc|textnormal|underline|mbox)(?=\s*\{)",
+        "", text,
+    )
     text = COMMAND_RE.sub(" ", text)
     text = re.sub(r"[{}$^_\\]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
