@@ -106,6 +106,7 @@ class ApiInferenceRunner(GenericTransformersRunner):
     def _fetch_rows(self, offset: int, cap: int) -> tuple[list[dict], int]:
         collected: list[dict] = []
         total = 0
+        token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or "").strip()
         while len(collected) < cap:
             want = min(MAX_ROWS_PER_REQUEST, cap - len(collected))
             query = {
@@ -116,8 +117,13 @@ class ApiInferenceRunner(GenericTransformersRunner):
                 "length": want,
             }
             url = f"{DATASETS_SERVER}?{urllib.parse.urlencode(query)}"
+            request = urllib.request.Request(url)
+            if token:
+                # urllib keeps unredirected headers on the original request
+                # only, so a redirect does not carry the Hub credential.
+                request.add_unredirected_header("Authorization", f"Bearer {token}")
             try:
-                with urllib.request.urlopen(url, timeout=120) as response:
+                with urllib.request.urlopen(request, timeout=120) as response:
                     payload = json.load(response)
             except Exception as exc:                                # noqa: BLE001
                 reason = classify_failure(message=f"dataset unavailable:{exc}")
