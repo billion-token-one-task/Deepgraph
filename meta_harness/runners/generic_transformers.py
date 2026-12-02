@@ -21,6 +21,7 @@ from meta_harness.runner_contract import (
     RunnerContractError,
     paired_permutation_test,
     recompute_metric,
+    sha256_file,
     validate_final_results,
 )
 
@@ -33,7 +34,7 @@ def _dump(path: Path, payload: Any) -> None:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256_file(path)
 
 
 def _normalized_input_sha256(value: str) -> str:

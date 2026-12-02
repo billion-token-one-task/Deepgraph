@@ -70,6 +70,15 @@ P_VALUE_KEYS = (
 DEFAULT_PERMUTATIONS = 1000
 
 
+def sha256_file(path: Path) -> str:
+    """Hash a runner artifact with bounded temporary memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _as_float(value: Any) -> float | None:
     try:
         number = float(value)
@@ -426,7 +435,7 @@ def verify_metric_from_artifacts(
     if not raw_ref.is_absolute():
         raw_ref = final_path.parent / raw_ref
     expected_hash = str(payload["artifact_hashes"].get("raw_predictions") or "")
-    actual_hash = hashlib.sha256(raw_ref.read_bytes()).hexdigest()
+    actual_hash = sha256_file(raw_ref)
     if actual_hash != expected_hash:
         raise RunnerContractError("artifact_hash_mismatch", "raw_predictions")
     baseline_method = str(payload["baseline_method"])
