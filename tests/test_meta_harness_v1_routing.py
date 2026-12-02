@@ -606,7 +606,8 @@ class ComputeRoutingTests(unittest.TestCase):
             job_store=store,
         )
         observed = scheduler.refresh_and_settle(
-            ComputeJob("cpu", "backend-job", "job-key", "running"),
+            # The fake transport reports idempotency_key="key".
+            ComputeJob("cpu", "backend-job", "key", "running"),
             requirements=("raw_metrics",),
         )
         self.assertEqual(observed.status, "failed")

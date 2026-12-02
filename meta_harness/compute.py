@@ -219,10 +219,18 @@ class _TransportBackend(ComputeBackend):
     def __init__(self, transport: BackendTransport):
         self._transport = transport
 
-    def _checked_job(self, job: ComputeJob) -> ComputeJob:
+    def _checked_job(
+        self, job: ComputeJob, *, backend_job_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ComputeJob:
         job.validate()
         if job.backend_kind != self.kind:
             raise ComputeBackendError("transport returned the wrong backend kind")
+        if (
+            backend_job_id is not None and job.backend_job_id != backend_job_id
+            or idempotency_key is not None and job.idempotency_key != idempotency_key
+        ):
+            raise ComputeBackendError("transport returned the wrong job identity")
         return job
 
     def capability(self) -> BackendCapability:
@@ -233,7 +241,9 @@ class _TransportBackend(ComputeBackend):
 
     def submit(self, request: ComputeSubmission) -> ComputeJob:
         request.validate()
-        job = self._checked_job(self._transport.submit(request))
+        job = self._checked_job(
+            self._transport.submit(request), idempotency_key=request.idempotency_key,
+        )
         if job.status not in {"submitted", "running"}:
             raise ComputeBackendError(
                 f"backend submission did not create a live job: {job.status}"
@@ -241,13 +251,13 @@ class _TransportBackend(ComputeBackend):
         return job
 
     def status(self, backend_job_id: str) -> ComputeJob:
-        return self._checked_job(self._transport.status(backend_job_id))
+        return self._checked_job(self._transport.status(backend_job_id), backend_job_id=backend_job_id)
 
     def heartbeat(self, backend_job_id: str) -> ComputeJob:
-        return self._checked_job(self._transport.heartbeat(backend_job_id))
+        return self._checked_job(self._transport.heartbeat(backend_job_id), backend_job_id=backend_job_id)
 
     def cancel(self, backend_job_id: str) -> ComputeJob:
-        return self._checked_job(self._transport.cancel(backend_job_id))
+        return self._checked_job(self._transport.cancel(backend_job_id), backend_job_id=backend_job_id)
 
     def collect_artifacts(
         self, backend_job_id: str, requirements: tuple[str, ...]
@@ -429,6 +439,9 @@ class ComputeScheduler:
                 return self._idempotent_jobs[key]
             try:
                 job = backend.submit(request)
+                job.validate()
+                if job.backend_kind != kind or job.idempotency_key != request.idempotency_key:
+                    raise ComputeBackendError("backend returned the wrong job identity")
             except Exception as exc:
                 if claim is not None:
                     self._job_store.mark_submission_unknown(
@@ -468,6 +481,12 @@ class ComputeScheduler:
             raise ComputeBackendError("backend no longer configured")
         observed = backend.status(job.backend_job_id)
         observed.validate()
+        if (
+            observed.backend_kind != job.backend_kind
+            or observed.backend_job_id != job.backend_job_id
+            or observed.idempotency_key != job.idempotency_key
+        ):
+            raise ComputeBackendError("backend returned the wrong job identity")
         if observed.status == "succeeded":
             state = self._job_store.record_backend_state(observed)
             if state != "collecting":
