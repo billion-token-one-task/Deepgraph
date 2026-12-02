@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import ast
 import json
 import py_compile
@@ -15,6 +14,7 @@ from meta_harness.runner_capability import (
     RunnerRegistry,
     runtime_dependencies,
 )
+from meta_harness.runners.generic_transformers import _load_candidate_module
 
 
 class RunnerMaterializationError(RuntimeError):
@@ -111,13 +111,7 @@ def _validate_candidate_adapter(path: Path, requirements: ExperimentRequirements
             raise RunnerMaterializationError("candidate_adapter_identity")
     try:
         py_compile.compile(str(path), doraise=True)
-        spec = importlib.util.spec_from_file_location(
-            f"deepgraph_candidate_adapter_{id(path)}", path
-        )
-        if spec is None or spec.loader is None:
-            raise RunnerMaterializationError("candidate_adapter_unloadable")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = _load_candidate_module(path)
     except RunnerMaterializationError:
         raise
     except Exception as exc:
