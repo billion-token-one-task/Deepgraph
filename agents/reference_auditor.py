@@ -43,6 +43,8 @@ def parse_bib_entries(bibtex: str) -> dict[str, dict[str, Any]]:
     entries: dict[str, dict[str, Any]] = {}
     for match in BIB_ENTRY_RE.finditer(bibtex or ""):
         entry_type = match.group(1).strip().lower()
+        if entry_type in {"comment", "string", "preamble"}:
+            continue
         key = match.group(2).strip()
         body = match.group(3) or ""
         fields: dict[str, str] = {}
