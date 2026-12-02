@@ -108,6 +108,8 @@ class ApiInferenceRunner(GenericTransformersRunner):
         total = 0
         while len(collected) < cap:
             want = min(MAX_ROWS_PER_REQUEST, cap - len(collected))
+            if total:
+                want = min(want, total - offset - len(collected))
             query = {
                 "dataset": self.requirements.dataset.repository_id,
                 "config": self.requirements.dataset.config or "default",
@@ -127,6 +129,8 @@ class ApiInferenceRunner(GenericTransformersRunner):
             if not batch:
                 break
             collected.extend(batch)
+            if total and offset + len(collected) >= total:
+                break
         return collected[:cap], total or (offset + len(collected))
 
     def load_model(self) -> Any:
