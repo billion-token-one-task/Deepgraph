@@ -33,6 +33,7 @@ import json
 import os
 import platform
 import random
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -106,6 +107,12 @@ class ApiInferenceRunner(GenericTransformersRunner):
     def _fetch_rows(self, offset: int, cap: int) -> tuple[list[dict], int]:
         collected: list[dict] = []
         total = 0
+        expected_revision = self.dataset_revision
+        if expected_revision != "main" and not re.fullmatch(r"[0-9a-fA-F]{40}", expected_revision):
+            raise RunnerContractError(
+                "dataset_unavailable", "HTTP rows cannot resolve this dataset revision; install datasets",
+            )
+        expected_revision = expected_revision.lower()
         while len(collected) < cap:
             want = min(MAX_ROWS_PER_REQUEST, cap - len(collected))
             query = {
@@ -119,14 +126,22 @@ class ApiInferenceRunner(GenericTransformersRunner):
             try:
                 with urllib.request.urlopen(url, timeout=120) as response:
                     payload = json.load(response)
+                    served_revision = str(response.headers.get("X-Revision") or "").lower()
             except Exception as exc:                                # noqa: BLE001
                 reason = classify_failure(message=f"dataset unavailable:{exc}")
                 raise RunnerContractError(reason, str(exc)) from exc
+            if not re.fullmatch(r"[0-9a-f]{40}", served_revision):
+                raise RunnerContractError("dataset_unavailable", "HTTP dataset revision is unverified")
+            if expected_revision == "main":
+                expected_revision = served_revision
+            if served_revision != expected_revision:
+                raise RunnerContractError("dataset_unavailable", "HTTP dataset revision mismatch")
             batch = [item["row"] for item in payload.get("rows") or []]
             total = int(payload.get("num_rows_total") or total)
             if not batch:
                 break
             collected.extend(batch)
+        self.dataset_revision = expected_revision
         return collected[:cap], total or (offset + len(collected))
 
     def load_model(self) -> Any:
