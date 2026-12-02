@@ -52,9 +52,15 @@ def parse_bib_entries(bibtex: str) -> dict[str, dict[str, Any]]:
     return entries
 
 
+def _without_tex_comments(tex: str) -> str:
+    # A percent sign after an even number of backslashes starts a comment;
+    # an odd number escapes it. Preserve line boundaries and linebreak commands.
+    return re.sub(r"(?<!\\)((?:\\\\)*)%[^\n\r]*", r"\1", tex or "")
+
+
 def cited_keys(tex: str) -> list[str]:
     ordered: list[str] = []
-    for raw in CITE_RE.findall(tex or ""):
+    for raw in CITE_RE.findall(_without_tex_comments(tex)):
         for key in raw.split(","):
             cleaned = key.strip()
             if cleaned and cleaned not in ordered:
@@ -176,6 +182,7 @@ def audit_references(
     min_cited_references: int = 30,
     current_year: int = 2026,
 ) -> dict[str, Any]:
+    main_tex = _without_tex_comments(main_tex)
     entries = parse_bib_entries(bibtex)
     cited = cited_keys(main_tex)
     cited_set = set(cited)
