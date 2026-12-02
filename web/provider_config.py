@@ -57,6 +57,8 @@ def _host_of(url: str) -> str:
     parsed = urlsplit(str(url or "").strip())
     if parsed.scheme != "https" or not parsed.hostname:
         raise ProviderConfigError("base_url must be an https URL with a host")
+    if parsed.username is not None or parsed.password is not None:
+        raise ProviderConfigError("base_url must not contain credentials; use api_key_env")
     return parsed.hostname.lower()
 
 

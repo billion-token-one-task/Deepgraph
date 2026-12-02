@@ -67,6 +67,23 @@ class ValidationTests(unittest.TestCase):
         ):
             provider_config.validate_entry(_entry(), allowed_hosts=[])
 
+    def test_url_userinfo_cannot_bypass_the_credential_field_guard(self):
+        for userinfo in ("operator:sk-private", "sk-private", ":sk-private", "sk%2Dprivate"):
+            with self.subTest(userinfo=userinfo):
+                with self.assertRaises(provider_config.ProviderConfigError) as raised:
+                    provider_config.validate_entry(
+                        _entry(base_url=f"https://{userinfo}@api.example.com/v1"),
+                        allowed_hosts=ALLOWED,
+                    )
+                self.assertNotIn(userinfo, str(raised.exception))
+
+    def test_credential_free_url_can_keep_a_port_and_path(self):
+        entry = provider_config.validate_entry(
+            _entry(base_url="https://api.example.com:8443/proxy/v1"),
+            allowed_hosts=ALLOWED,
+        )
+        self.assertEqual(entry["base_url"], "https://api.example.com:8443/proxy/v1")
+
     def test_key_variable_must_follow_the_reserved_pattern(self):
         for bad in ("AWS_SECRET_ACCESS_KEY", "DEEPGRAPH_DATABASE_URL", "PATH", ""):
             with self.subTest(name=bad):
