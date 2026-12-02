@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from abc import ABC, abstractmethod
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -376,29 +377,21 @@ def recompute_metric(rows: Sequence[Mapping[str, Any]], metric_name: str) -> flo
             matches.append(predicted is not None and predicted == _numeric(row.get("target")))
         return sum(matches) / len(matches)
     if metric_name in {"f1", "macro_f1"}:
-        labels = sorted(
-            {_normalize_text(row.get("target")) for row in rows}
-            | {_normalize_text(row.get("prediction")) for row in rows}
-        )
-        scores = []
-        for label in labels:
-            tp = sum(
-                _normalize_text(row.get("target")) == label
-                and _normalize_text(row.get("prediction")) == label
-                for row in rows
-            )
-            fp = sum(
-                _normalize_text(row.get("target")) != label
-                and _normalize_text(row.get("prediction")) == label
-                for row in rows
-            )
-            fn = sum(
-                _normalize_text(row.get("target")) == label
-                and _normalize_text(row.get("prediction")) != label
-                for row in rows
-            )
-            denominator = 2 * tp + fp + fn
-            scores.append((2 * tp / denominator) if denominator else 0.0)
+        targets: Counter[str] = Counter()
+        predictions: Counter[str] = Counter()
+        correct: Counter[str] = Counter()
+        for row in rows:
+            target = _normalize_text(row.get("target"))
+            prediction = _normalize_text(row.get("prediction"))
+            targets[target] += 1
+            predictions[prediction] += 1
+            if target == prediction:
+                correct[target] += 1
+        labels = sorted(targets.keys() | predictions.keys())
+        scores = [
+            2 * correct[label] / (targets[label] + predictions[label])
+            for label in labels
+        ]
         return sum(scores) / len(scores) if scores else 0.0
     raise RunnerContractError("metric_contract_unsupported", metric_name)
 
