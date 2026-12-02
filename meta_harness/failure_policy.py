@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -189,7 +190,14 @@ def classify_failure(
             return code
     if "cuda out of memory" in text or "cublas_status_alloc_failed" in text:
         return "cuda_oom"
-    if "401" in text or "403" in text or "authentication" in text or "gated repo" in text:
+    # A duration, package name, or model identifier can contain these digits
+    # without being an HTTP status. Misreading one disables ordinary recovery
+    # and asks for credentials that cannot fix the underlying failure.
+    if (
+        re.search(r"(?<![\w.])(?:401|403)(?!\w|\.\w)", text)
+        or "authentication" in text
+        or "gated repo" in text
+    ):
         return "authentication_required"
     if "dataset" in text and any(token in text for token in ("not found", "unavailable", "404")):
         return "dataset_unavailable"
