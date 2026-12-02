@@ -22,18 +22,22 @@ class FileLock:
             return
 
         os.makedirs(os.path.dirname(self._path) or ".", exist_ok=True)
-        self._handle = open(self._path, "a+", encoding="utf-8")
+        handle = open(self._path, "a+", encoding="utf-8")
+        try:
+            if os.name == "nt":
+                import msvcrt
 
-        if os.name == "nt":
-            import msvcrt
+                handle.seek(0)
+                # Lock first byte of the file (shared lock storage may be empty).
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
 
-            self._handle.seek(0)
-            # Lock first byte of the file (shared lock storage may be empty).
-            msvcrt.locking(self._handle.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(self._handle.fileno(), fcntl.LOCK_EX)
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        except BaseException:
+            handle.close()
+            raise
+        self._handle = handle
 
     def release(self) -> None:
         if self._handle is None:
