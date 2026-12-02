@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 
 # TEI P5 namespace used by GROBID
@@ -40,12 +41,27 @@ def tei_xml_to_plaintext(tei_xml: str | bytes) -> str:
     # Prefer block elements; avoid standalone <formula> (usually inside <p> and would duplicate)
     block_tags = frozenset({"p", "head", "figDesc", "item"})
     parts: list[str] = []
-    for el in body.iter():
-        if _local_tag(el.tag) not in block_tags:
-            continue
-        t = "".join(el.itertext()).strip()
-        if t:
-            parts.append(t)
+
+    def block_text(el: ET.Element) -> str:
+        chunks = [el.text or ""]
+        for child in el:
+            text = block_text(child)
+            if _local_tag(child.tag) in block_tags:
+                text = "\n\n" + text.strip() + "\n\n"
+            chunks.extend((text, child.tail or ""))
+        return "".join(chunks)
+
+    pending = [body]
+    while pending:
+        el = pending.pop()
+        if _local_tag(el.tag) in block_tags:
+            # An item's paragraphs and a caption's nested blocks already belong
+            # to this text; do not emit those descendants a second time.
+            text = re.sub(r"\n[ \t\r\n]*\n", "\n\n", block_text(el)).strip()
+            if text:
+                parts.append(text)
+        else:
+            pending.extend(reversed(list(el)))
 
     if parts:
         return "\n\n".join(parts)
