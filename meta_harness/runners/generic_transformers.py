@@ -58,7 +58,7 @@ def _clamped_seeds(seeds: Sequence[int]) -> list[int]:
     return declared
 
 
-def _load_candidate(path: Path, protocol: str):
+def _load_candidate_module(path: Path):
     if not path.is_file():
         raise RunnerContractError("runner_contract_violation", "candidate_adapter_missing")
     module_name = "deepgraph_candidate_adapter_" + hashlib.sha256(
@@ -80,6 +80,11 @@ def _load_candidate(path: Path, protocol: str):
         else:
             sys.modules[module_name] = previous
         raise
+    return module
+
+
+def _load_candidate(path: Path, protocol: str):
+    module = _load_candidate_module(path)
     method_name = str(getattr(module, "CANDIDATE_METHOD", "")).strip()
     if not method_name:
         raise RunnerContractError("runner_contract_violation", "candidate_method_missing")
