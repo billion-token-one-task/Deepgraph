@@ -903,7 +903,7 @@
   function preferredLanguage() {
     const saved = localStorage.getItem("deepgraph.lang");
     if (saved === "en" || saved === "zh") return saved;
-    return "zh";
+    return "en";
   }
 
   let currentLanguage = preferredLanguage();

@@ -24,8 +24,8 @@
   function lang() {
     try {
       var v = localStorage.getItem(LANG_KEY);
-      return v === "en" || v === "zh" ? v : "zh";
-    } catch (e) { return "zh"; }
+      return v === "en" || v === "zh" ? v : "en";
+    } catch (e) { return "en"; }
   }
 
   /* i18n.js owns the dashboard's strings and defines window.t. This component

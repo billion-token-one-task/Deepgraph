@@ -6,7 +6,7 @@
     <title>DeepGraph</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Source+Sans+3:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Source+Sans+3:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Vendored locally (like MathJax): CDN scripts in <head> were
          render-blocking and unreachable/slow from some networks. -->
     <script defer src="/static/vendor/d3/d3.v7.min.js"></script>
@@ -45,7 +45,14 @@
             <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
-            <span class="app-name">DeepGraph</span>
+            <div class="jb-brand">
+                <a class="jb-brand-root" href="https://joulebeat.com/" target="_blank" rel="noopener" aria-label="JouleBeat home">
+                    <span class="jb-brand-mark" aria-hidden="true"></span>
+                    <span>JOULEBEAT</span>
+                </a>
+                <span class="jb-brand-sep" aria-hidden="true">|</span>
+                <a class="jb-brand-sub" href="/">DEEPGRAPH</a>
+            </div>
             <button class="status-pill live-badge" id="liveBadge" data-testid="status-pill" type="button" data-tab="office" aria-label="Open system activity">
                 <i aria-hidden="true"></i><span id="statusPillText" data-i18n="app.live.idle">IDLE</span>
             </button>
@@ -68,6 +75,7 @@
             </div>
         </div>
         <div class="topbar-right">
+            <a class="jb-main-lab-link" href="https://joulebeat.com/" target="_blank" rel="noopener">Main Lab</a>
             <div class="lang-switch" data-testid="lang-toggle">
                 <button type="button" class="lang-btn" data-lang="en" data-i18n="lang.en">EN</button>
                 <button type="button" class="lang-btn" data-lang="zh" data-i18n="lang.zh">ZH</button>
