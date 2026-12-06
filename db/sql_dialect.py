@@ -5,9 +5,21 @@ from __future__ import annotations
 import re
 
 
+_QUOTED_OR_COMMENT = re.compile(
+    r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|--[^\r\n]*|/\*.*?\*/",
+    re.DOTALL,
+)
+
+
 def to_postgres(sql: str) -> str:
     """Best-effort ? -> %s and common SQLite idioms. Review generated SQL for edge cases."""
-    out = sql.replace("?", "%s")
+    protected: list[str] = []
+
+    def protect(match: re.Match[str]) -> str:
+        protected.append(match.group(0))
+        return f"\x00{len(protected) - 1}\x00"
+
+    out = _QUOTED_OR_COMMENT.sub(protect, sql).replace("?", "%s")
     out = re.sub(
         r"GROUP_CONCAT\s*\(\s*DISTINCT\s+([^)]+?)\s*\)",
         r"STRING_AGG(DISTINCT CAST(\1 AS TEXT), ',')",
@@ -45,4 +57,10 @@ def to_postgres(sql: str) -> str:
     )
     out = out.replace("INSERT OR REPLACE INTO", "INSERT INTO")
     # Caller must add ON CONFLICT for REPLACE cases — handled in specialized paths
-    return out
+    # psycopg scans percent signs even inside quoted strings and comments.
+    # Restore their SQL text without treating literal %s/%b/%t as parameters.
+    return re.sub(
+        r"\x00(\d+)\x00",
+        lambda match: protected[int(match.group(1))].replace("%", "%%"),
+        out,
+    )

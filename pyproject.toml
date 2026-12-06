@@ -40,8 +40,8 @@ include-package-data = true
 py-modules = ["config", "main"]
 
 [tool.setuptools.packages.find]
-include = ["compat*", "agents*", "db*", "ingestion*", "orchestrator*", "web*"]
+include = ["compat*", "agents*", "contracts*", "db*", "ingestion*", "meta_harness*", "orchestrator*", "web*"]
 
 [tool.setuptools.package-data]
-db = ["schema.sql"]
-web = ["templates/*.html", "static/css/*.css", "static/js/*.js"]
+db = ["*.sql", "migrations/*.sql"]
+web = ["templates/**/*.html", "static/**/*"]
