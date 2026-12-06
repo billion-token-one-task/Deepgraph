@@ -321,7 +321,7 @@ def validate_final_results(
 
 
 def _normalize_text(value: Any) -> str:
-    return " ".join(str(value or "").strip().lower().split())
+    return " ".join(str("" if value is None else value).strip().lower().split())
 _CONTINUATION_MARKERS = ("\nquestion:", "\nproblem:", "\nq:")
 
 
@@ -339,7 +339,7 @@ def _first_answer_segment(text: str) -> str:
 def _numeric(value: Any) -> float | None:
     import re
 
-    text = str(value or "").replace(",", "")
+    text = str("" if value is None else value).replace(",", "")
     # GSM8K-style answers state themselves: the first #### is this question's
     # answer, and anything after it belongs to a continuation.
     marked = re.search(r"####\s*([-+]?\d+(?:\.\d+)?)", text)
