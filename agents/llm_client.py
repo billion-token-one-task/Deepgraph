@@ -1690,36 +1690,43 @@ def _normalize_jsonish(s: str) -> str:
     t = s.strip()
     if t.startswith("\ufeff"):
         t = t[1:].lstrip()
-    # Smart quotes → ASCII (structural noise from Word/LaTeX copy-paste)
-    t = t.translate(
-        str.maketrans(
-            {
-                "\u201c": '"',
-                "\u201d": '"',
-                "\u2018": "'",
-                "\u2019": "'",
-            }
-        )
-    )
-    # Python literals in pseudo-JSON
-    t = re.sub(r"\bTrue\b", "true", t)
-    t = re.sub(r"\bFalse\b", "false", t)
-    t = re.sub(r"\bNone\b", "null", t)
-    return t
+    # Repair syntax without changing quoted evidence, labels, or code.
+    # Alternating pieces retain escaped quotes/backslashes inside strings.
+    pieces = re.split(r'("(?:\\.|[^"\\])*")', t)
+    for index in range(0, len(pieces), 2):
+        pieces[index] = pieces[index].translate(str.maketrans({
+            "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'",
+        }))
+    # Structural smart quotes now delimit strings too. Protect those before
+    # replacing Python literals in the remaining syntax.
+    pieces = re.split(r'("(?:\\.|[^"\\])*")', "".join(pieces))
+    for index in range(0, len(pieces), 2):
+        piece = pieces[index]
+        for literal, replacement in (("True", "true"), ("False", "false"), ("None", "null")):
+            piece = re.sub(rf"\b{literal}\b", replacement, piece)
+        pieces[index] = piece
+    return "".join(pieces)
 
 
 def _json_try_load(s: str) -> dict | list | None:
     """Try strict parse; then strip trailing commas LLMs often emit."""
     import re
 
+    try:
+        return json.loads(s)
+    except json.JSONDecodeError:
+        pass
     s = _normalize_jsonish(s)
     for candidate in (s,):
         try:
             return json.loads(candidate)
         except json.JSONDecodeError:
             pass
-    fixed = re.sub(r",(\s*})", r"\1", s)
-    fixed = re.sub(r",(\s*])", r"\1", fixed)
+    fixed = re.sub(
+        r'("(?:\\.|[^"\\])*")|,(?=\s*[}\]])',
+        lambda match: match.group(1) or "",
+        s,
+    )
     if fixed != s:
         try:
             return json.loads(fixed)
@@ -1750,14 +1757,25 @@ def parse_llm_json_text(text: str) -> tuple[dict | list, str]:
     raw = text.strip()
     if not raw:
         return {}, "empty"
+    # A complete JSON document takes precedence over any Markdown or
+    # provider-thinking syntax quoted as data inside it.
+    parsed = _json_try_load(raw)
+    if parsed is not None:
+        return parsed, "direct"
 
-    # Strip thinking blocks (same pattern as paradigm_agent / validation_loop)
-    t = re.sub(r"<thinking>[\s\S]*?</thinking>", "", raw, flags=re.I).strip()
-    # Some providers stream "think" segments as ```think ... ```
-    t = re.sub(r"```\s*think\s*[\s\S]*?```", "", t, flags=re.I).strip()
+    # Strip provider thinking blocks, but preserve those markers when they
+    # are quoted source material inside a JSON string.
+    t = re.sub(
+        r'"(?:\\.|[^"\\])*"|<thinking>[\s\S]*?</thinking>|```\s*think\s*[\s\S]*?```',
+        lambda match: match.group(0) if match.group(0).startswith('"') else "",
+        raw,
+        flags=re.I,
+    ).strip()
 
     # Explicit fenced blocks — try each ``` ... ``` body
-    for m in re.finditer(r"```(?:json)?\s*([\s\S]*?)```", t, re.I):
+    for m in re.finditer(r'"(?:\\.|[^"\\])*"|```(?:json)?\s*([\s\S]*?)```', t, re.I):
+        if m.group(1) is None:
+            continue
         body = m.group(1).strip()
         got = _json_try_load(body)
         if got is not None:
